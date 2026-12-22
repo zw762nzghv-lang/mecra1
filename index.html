@@ -1,221 +1,150 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8" />
-  <!-- Responsive + iOS: viewport-fit=cover çentikli cihazlarda safe-area için şart -->
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5" />
-  <meta name="color-scheme" content="light dark" />
-  <!-- Adres çubuğu rengi (açık/koyu ayrı) -->
-  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
-
-  <!-- PWA -->
-  <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-
-  <!-- iOS Safari: tam ekran "Ana Ekrana Ekle" davranışı -->
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="mecra" />
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffcf24">
+  <meta name="description" content="Sitelerin ve YouTube kanalların tek akışta">
   <title>mecra</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="mecra">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/app.js"></script>
 </head>
-<body>
-  <!-- Çekmece perdesi (mobilde kaynak listesi açılınca arkayı karartır) -->
-  <div id="scrim" class="scrim" hidden></div>
+<body data-view="akis">
+  <svg width="0" height="0" hidden>
+    <symbol id="i-feed" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4.5L6 20z"/></symbol>
+    <symbol id="i-sources" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6"/></symbol>
+    <symbol id="i-sync" viewBox="0 0 24 24"><path d="M7 4v14M3.5 14.5 7 18l3.5-3.5M17 20V6M13.5 9.5 17 6l3.5 3.5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L20 9.4M20 4v5.4h-5.4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.3 15.3 20.5 20.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5L19.5 7"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m5 15.5-1 4.5 4.5-1L19 8.5 15.5 5zM13 7.5l3.5 3.5"/></symbol>
+  </svg>
 
-  <!-- ============ KENAR / ÇEKMECE: sadece filtre + Ayarlar ============ -->
-  <aside id="sidebar" class="sidebar" aria-label="Kaynaklar">
-    <div class="sidebar-head">
-      <h1 class="brand" id="brandName">mecra</h1>
-      <button class="icon-btn sidebar-close" id="btnCloseSidebar" aria-label="Kapat" title="Kapat">✕</button>
+  <div class="notch"></div>
+  <div id="ptr" aria-hidden="true"><svg class="i"><use href="#i-refresh"/></svg></div>
+
+  <nav class="rail" aria-label="Ana menü">
+    <a class="logo" href="#akis" aria-label="mecra, akışa dön">mecra</a>
+    <div class="main-nav">
+      <a href="#akis" data-go="akis"><svg class="i" aria-hidden="true"><use href="#i-feed"/></svg><span>Akış</span></a>
+      <a href="#kayitli" data-go="kayitli"><svg class="i" aria-hidden="true"><use href="#i-save"/></svg><span>Kayıtlı</span></a>
+      <a href="#kaynaklar" data-go="kaynaklar"><svg class="i" aria-hidden="true"><use href="#i-sources"/></svg><span>Kaynaklar</span></a>
+      <a href="#esitleme" data-go="esitleme"><svg class="i" aria-hidden="true"><use href="#i-sync"/></svg><span>Eşitleme</span></a>
     </div>
-
-    <!-- Filtre / kaynak listesi (kategori akordeonu) -->
-    <nav class="source-list" id="sourceList" aria-label="Kaynak filtreleri"></nav>
-
-    <!-- Yönetim: tam ekran Ayarlar sayfasını açar -->
-    <button type="button" class="settings-open-btn" id="btnOpenSettings" aria-label="Ayarlar">
-      <span class="settings-open-ico" aria-hidden="true">⚙</span>
-      <span class="settings-open-lbl">Ayarlar</span>
-      <span class="settings-open-chev" aria-hidden="true">›</span>
-    </button>
-  </aside>
-
-  <!-- ============ ANA İÇERİK ============ -->
-  <main class="main">
-    <!-- Üstte yüzen cam toolbar (mobilde gizlenir; ☰/⟳/⌕ alt çubukta) -->
-    <header class="toolbar" id="toolbar">
-      <button class="icon-btn" id="btnOpenSidebar" aria-label="Kaynaklar" title="Kaynaklar">☰</button>
-      <div class="toolbar-title" id="toolbarTitle">Hepsi</div>
-      <button class="icon-btn" id="btnRefresh" aria-label="Yenile" title="Yenile">⟳</button>
-    </header>
-
-    <!-- Aşağı çek-yenile göstergesi (mobil) -->
-    <div id="ptr" class="ptr" aria-hidden="true"><div class="ptr-spin"></div></div>
-
-    <!-- Aktif filtre adı — akışla birlikte kayan büyük başlık (iOS large-title) -->
-    <h1 id="largeTitle" class="large-title">Hepsi</h1>
-
-    <!-- 'Hepsi' alt sekmeleri: uzun videolar/yazılar (İçerik) ↔ Shorts.
-         Yalnız 'Hepsi' görünümünde ve akışta YouTube varken görünür. -->
-    <div id="allTabs" class="seg" hidden>
-      <div class="seg-track" role="tablist" aria-label="Hepsi türleri">
-        <button type="button" class="seg-btn active" id="segContent" role="tab" aria-selected="true">
-          <span class="seg-lbl">İçerik</span><span class="seg-count" id="segContentCount"></span>
-        </button>
-        <button type="button" class="seg-btn" id="segShorts" role="tab" aria-selected="false">
-          <span class="seg-lbl">Shorts</span><span class="seg-count" id="segShortsCount"></span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Akış -->
-    <section class="feed" id="feed" aria-live="polite"></section>
-
-    <!-- Boş / yükleniyor durumları -->
-    <div class="state" id="stateBox" hidden></div>
-  </main>
-
-  <!-- ============ MOBİL ALT AKSİYON ÇUBUĞU (yüzen) ============ -->
-  <nav class="tabbar" aria-label="Hızlı aksiyonlar">
-    <button class="tab-btn" id="tabSources" aria-label="Kaynaklar">
-      <span class="tab-ico">☰</span><span class="tab-lbl">Kaynaklar</span>
-    </button>
-    <button class="tab-btn" id="tabRefresh" aria-label="Yenile">
-      <span class="tab-ico">⟳</span><span class="tab-lbl">Yenile</span>
-    </button>
-    <button class="tab-btn" id="tabMarkAll" aria-label="Tümünü okundu say">
-      <span class="tab-ico">✓</span><span class="tab-lbl">Okundu</span>
-    </button>
+    <div id="side" class="side"></div>
   </nav>
 
-  <!-- ============ GERİ AL BALONU (yanlışlıkla okundu yapılanı geri getir) ============ -->
-  <div id="undoToast" class="undo-toast" role="status" aria-live="polite" hidden>
-    <span class="undo-msg" id="undoMsg">Okundu işaretlendi</span>
-    <button type="button" class="undo-btn" id="undoBtn">Geri al</button>
-  </div>
-
-  <!-- ============ SEÇİM ÇUBUĞU (bir karta basılı tut → çoklu seç → okundu yap) ============ -->
-  <div id="selectBar" class="select-bar" role="toolbar" aria-label="Seçim" hidden>
-    <button type="button" class="select-cancel" id="btnSelCancel">Vazgeç</button>
-    <span class="select-count" id="selCount" aria-live="polite">0 seçili</span>
-    <button type="button" class="select-done" id="btnSelMarkRead">Okundu yap</button>
-  </div>
-
-  <!-- ============ AYARLAR (tam ekran, sağdan kayan görünüm) ============ -->
-  <div id="settings" class="settings-view" hidden aria-label="Ayarlar">
-    <header class="settings-head">
-      <button class="icon-btn" id="btnCloseSettings" aria-label="Geri" title="Geri">‹</button>
-      <div class="settings-title">Ayarlar</div>
-      <span class="settings-head-spacer" aria-hidden="true"></span>
+  <div class="page">
+    <header class="band">
+      <h1 id="title">Hepsi</h1>
+      <input id="search" type="search" placeholder="Akışta ara" aria-label="Akışta ara" autocomplete="off" enterkeyhint="search">
+      <button type="button" class="tool" id="searchbtn" aria-label="Ara" title="Ara" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button>
+      <button type="button" class="tool" id="refresh" aria-label="Yenile" title="Yenile"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button>
     </header>
+    <div id="tabs" class="tabs" role="group" aria-label="Kategoriler"></div>
 
-    <div class="settings-body">
-      <!-- Kaynak ekleme -->
-      <section class="settings-section">
-        <h2 class="settings-label">Kaynak ekle</h2>
-        <form id="addForm" class="add-form" autocomplete="off">
-          <input
-            id="addInput"
-            class="add-input"
-            type="text"
-            inputmode="url"
-            placeholder="RSS, site ya da YouTube adresi…"
-            aria-label="Kaynak adresi"
-          />
-          <button class="btn-primary" type="submit" id="btnAdd">Ekle</button>
+    <main>
+      <section id="v-akis">
+        <div id="circles" class="circles" role="group" aria-label="Kaynaklar" hidden></div>
+        <div id="types" class="types" role="group" aria-label="İçerik türü" hidden></div>
+        <div id="feedhead" class="feedhead">
+          <p><strong id="left"></strong><span id="status" role="status"></span></p>
+          <button type="button" class="link" id="showread" aria-pressed="false">Okunanları göster</button>
+          <button type="button" class="link" id="readall">Tümünü okundu yap</button>
+        </div>
+        <div id="feed" class="feed"></div>
+      </section>
+
+      <section id="v-kayitli" hidden><div id="savedlist" class="feed mix"></div></section>
+
+      <section id="v-kaynaklar" class="narrow" hidden>
+        <form id="add" class="panel" novalidate>
+          <label for="addurl">Site, RSS ya da YouTube kanalı adresi</label>
+          <input id="addurl" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="ornek.com ya da youtube.com/@kanal">
+          <label for="addcat">Kategori</label>
+          <select id="addcat"></select>
+          <input id="addnew" type="text" placeholder="Kategori adı" aria-label="Yeni kategori adı" autocomplete="off" hidden>
+          <button class="btn" type="submit">Kaynağı ekle</button>
+          <p id="addmsg" class="msg" role="status"></p>
         </form>
-        <!-- Yeni kaynağın kategorisini seç (alt sayfayı açar) -->
-        <button type="button" id="catChooser" class="cat-chooser" aria-label="Kategori seç">
-          <span class="cat-chooser-key">Kategori</span>
-          <span id="catChooserLabel" class="cat-chooser-val">Kategorisiz</span>
-          <span class="cat-chooser-chev" aria-hidden="true">⌄</span>
-        </button>
-        <p id="addHint" class="add-hint" role="status" aria-live="polite"></p>
+        <div id="srclist"></div>
       </section>
 
-      <!-- «Hepsi» satırı için özel simge (kaynak simgeleriyle aynı menü: URL / cihazdan yükle / kaldır) -->
-      <section class="settings-section">
-        <h2 class="settings-label">«Hepsi» simgesi</h2>
-        <button type="button" class="settings-row all-icon-row" id="allIconBtn" aria-label="«Hepsi» simgesini değiştir">
-          <span class="settings-icon" id="allIconBadge" aria-hidden="true"></span>
-          <span class="settings-name">Hepsi sekmesi</span>
-          <span class="settings-menu" aria-hidden="true">›</span>
-        </button>
-      </section>
-
-      <!-- Kanallar sayfasını açan buton (kaynak yönetimi ayrı sayfada) -->
-      <section class="settings-section">
-        <button type="button" id="btnOpenChannels" class="nav-row" aria-label="Kanallar">
-          <span class="nav-row-label">Kanallar</span>
-          <span id="channelsCount" class="nav-row-count">0</span>
-          <span class="nav-row-chev" aria-hidden="true">›</span>
-        </button>
-      </section>
-
-      <!-- Bulut senkron (tek gizli anahtar) -->
-      <section class="settings-section">
-        <h2 class="settings-label">Bulut senkron</h2>
-        <div class="cloud-sync">
-          <div class="cloud-row">
-            <input
-              id="cloudKeyInput"
-              class="cloud-input"
-              type="password"
-              inputmode="text"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="Bulut anahtarı (isteğe bağlı)"
-              aria-label="Bulut senkron anahtarı"
-            />
-            <button type="button" id="cloudReveal" class="cloud-btn" title="Göster/gizle" aria-label="Anahtarı göster/gizle">👁</button>
-            <button type="button" id="cloudGen" class="cloud-btn" title="Rastgele oluştur" aria-label="Rastgele anahtar oluştur">⟲</button>
+      <section id="v-esitleme" class="narrow" hidden>
+        <p id="syncstate" class="syncstate" role="status"></p>
+        <form id="keyform" class="panel">
+          <label for="key">Eşitleme anahtarı</label>
+          <div class="keyrow">
+            <input id="key" type="password" autocapitalize="off" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn quiet" id="keyshow">Göster</button>
           </div>
-          <p id="cloudStatus" class="cloud-status" role="status" aria-live="polite"></p>
+          <div class="row">
+            <button class="btn" type="submit">Anahtarı kullan</button>
+            <button type="button" class="btn quiet" id="keymake">Yeni anahtar oluştur</button>
+          </div>
+          <p id="keymsg" class="msg" role="status"></p>
+        </form>
+        <div class="row" id="syncon" hidden>
+          <button type="button" class="btn quiet" id="syncnow">Şimdi eşitle</button>
+          <button type="button" class="btn quiet" id="syncoff">Bu cihazda kapat</button>
+        </div>
+        <div class="prose">
+          <p>Aynı anahtarı girdiğin cihazlar kaynaklarını, okuduklarını ve kaydettiklerini paylaşır. Bir cihazda yaptığın değişiklik, uygulama açıksa diğerlerine bir iki dakika içinde ulaşır.</p>
+          <p>Anahtar aynı zamanda paroladır: bilen herkes listeni görüp değiştirebilir. Kaybedersen geri getirilemez, bir yere not et.</p>
         </div>
       </section>
-    </div>
-
-    <!-- Simge yüklemek için gizli dosya seçici (hedef kaynak: _iconTarget) -->
-    <input id="iconFile" type="file" accept="image/*" hidden />
+    </main>
   </div>
 
-  <!-- ============ KANALLAR (tam ekran, sağdan kayan görünüm) ============ -->
-  <div id="channels" class="settings-view" hidden aria-label="Kanallar">
-    <header class="settings-head">
-      <button class="icon-btn" id="btnCloseChannels" aria-label="Geri" title="Geri">‹</button>
-      <div class="settings-title">Kanallar</div>
-      <span class="settings-head-spacer" aria-hidden="true"></span>
-    </header>
+  <div id="toast" class="toast" role="status" hidden></div>
 
-    <div class="settings-body">
-      <!-- Kaynak yönetimi (kategori değiştir / simge / sil) -->
-      <section class="settings-section">
-        <div class="settings-list" id="settingsList"></div>
-      </section>
-    </div>
-  </div>
+  <dialog id="edit" aria-labelledby="e-title">
+    <form method="dialog" class="panel">
+      <h2 id="e-title">Kaynağı düzenle</h2>
+      <p id="e-url" class="url"></p>
+      <label for="e-name">Ad</label>
+      <input id="e-name" type="text" autocomplete="off">
+      <label for="e-cat">Kategori</label>
+      <select id="e-cat"></select>
+      <input id="e-newcat" type="text" placeholder="Kategori adı" aria-label="Yeni kategori adı" autocomplete="off" hidden>
+      <label for="e-iconurl">Simge</label>
+      <div class="iconrow">
+        <span id="e-ava"></span>
+        <input id="e-iconurl" type="text" inputmode="url" placeholder="Görsel adresi" autocomplete="off">
+      </div>
+      <div class="row">
+        <label class="btn quiet">Cihazdan seç<input id="e-file" type="file" accept="image/*" class="sr"></label>
+        <button type="button" class="btn quiet" id="e-noicon">Simgeyi kaldır</button>
+      </div>
+      <p id="e-err" class="msg bad" role="status"></p>
+      <div class="row end">
+        <button type="button" class="btn danger" id="e-delete">Kaynağı sil</button>
+        <button type="button" class="btn quiet" data-close>Vazgeç</button>
+        <button type="submit" class="btn">Kaydet</button>
+      </div>
+    </form>
+  </dialog>
 
-  <!-- ============ KATEGORİ ALT SAYFASI (iOS action sheet) ============ -->
-  <div id="sheet" class="sheet-wrap" hidden>
-    <div class="sheet-scrim" id="sheetScrim"></div>
-    <div class="sheet" role="dialog" aria-modal="true" aria-label="Kategori seç">
-      <div class="sheet-grip" aria-hidden="true"></div>
-      <div class="sheet-title">Kategori</div>
-      <div class="sheet-list" id="sheetList"></div>
-      <form class="sheet-new" id="sheetNewForm" hidden autocomplete="off">
-        <input id="sheetNewInput" class="add-input" type="text" placeholder="Yeni kategori adı" aria-label="Yeni kategori adı" />
-        <button class="btn-primary" type="submit">Ekle</button>
-      </form>
-      <button type="button" class="sheet-newtoggle" id="sheetNewToggle">+ Yeni kategori</button>
-      <button type="button" class="sheet-cancel" id="sheetCancel">Vazgeç</button>
-    </div>
-  </div>
-
-  <script src="app.js"></script>
+  <dialog id="catedit" aria-labelledby="c-title">
+    <form method="dialog" class="panel">
+      <h2 id="c-title">Kategoriyi yeniden adlandır</h2>
+      <label for="c-name">Ad</label>
+      <input id="c-name" type="text" autocomplete="off" required>
+      <div class="row end">
+        <button type="button" class="btn quiet" data-close>Vazgeç</button>
+        <button type="submit" class="btn">Kaydet</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

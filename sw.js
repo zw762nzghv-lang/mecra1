@@ -1,72 +1,43 @@
-/* ==========================================================================
-   mecra — basit service worker (PWA kabuğu)
-   Amaç: uygulama kabuğunu (HTML/CSS/JS/ikon) çevrimdışı önbelleğe almak.
-   Feed'ler DAİMA ağdan gelir; onları önbelleğe almıyoruz (taze içerik önemli).
-   ========================================================================== */
-
-// Kabuk dosyaları her değiştiğinde bu sürümü artır → eski önbellek atılır, taze sunulur.
-const CACHE = 'mecra-shell-v22';
-
-// Uygulama kabuğu — çevrimdışı açılış için gereken statik dosyalar.
+/* Çevrimdışı kabuk. Önce ağ, olmazsa önbellek: yeni sürüm yüklenince hemen görünür,
+   sürüm numarası artırmak gerekmez. Feed, görsel ve senkron isteklerine dokunulmaz. */
+const CACHE = 'mecra-3';
 const SHELL = [
-  './',
-  './index.html',
-  './styles.css',
-  './app.js',
-  './manifest.webmanifest',
-  './icons/icon.svg',
+  './', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png',
+  'js/app.js', 'js/config.js', 'js/doc.js', 'js/dom.js', 'js/feeds.js', 'js/store.js', 'js/sync.js',
 ];
 
-// Kurulum: kabuğu önbelleğe al.
-// ÖNEMLİ: her dosyayı 'reload' ile çek → tarayıcının HTTP önbelleğini atla.
-// Aksi halde sürüm artsa bile addAll, bayat app.js'i HTTP önbelleğinden alıp
-// yeni sürüm önbelleğine koyabilir (güncelleme kullanıcıya ulaşmaz).
 self.addEventListener('install', (e) => {
-  e.waitUntil(
-    caches.open(CACHE)
-      .then((c) => Promise.all(
-        SHELL.map((u) =>
-          fetch(new Request(u, { cache: 'reload' }))
-            .then((res) => { if (res.ok) return c.put(u, res); })
-        )
-      ))
-      .then(() => self.skipWaiting())
-  );
+  e.waitUntil(caches.open(CACHE)
+    .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
-// Etkinleşme: eski sürüm önbelleklerini temizle.
 self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
+  e.waitUntil((async () => {
+    const old = (await caches.keys()).filter((k) => k.startsWith('mecra-') && k !== CACHE);
+    await Promise.all(old.map((k) => caches.delete(k)));
+    await self.clients.claim();
+    // Açık kalmış eski sürüm sayfaları yenile; eski senkron kuralıyla yazmaya devam etmesinler.
+    if (old.length) {
+      for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url).catch(() => {});
+    }
+  })());
 });
 
-// Getirme stratejisi:
-//  - Feed/proxy istekleri: her zaman ağdan (önbelleğe alma).
-//  - Kabuk dosyaları: önce önbellek, yoksa ağ (çevrimdışı da açılsın).
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET') return;
-
-  const url = new URL(req.url);
-  const sameOrigin = url.origin === self.location.origin;
-
-  // Yabancı istekler (proxy/feed/görsel) → doğrudan ağa, dokunma.
-  if (!sameOrigin) return;
-
-  e.respondWith(
-    caches.match(req).then((hit) => {
-      if (hit) return hit;
-      return fetch(req)
-        .then((res) => {
-          // Aynı köken statik dosyayı fırsattan önbelleğe ekle.
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
-          return res;
-        })
-        .catch(() => caches.match('./index.html'));   // çevrimdışı yedeği
-    })
-  );
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const cached = () => cache.match(req.mode === 'navigate' ? './' : req, { ignoreSearch: true });
+    const net = fetch(req, { cache: 'no-cache' }).then((res) => {
+      if (res.ok && !res.redirected) cache.put(req.mode === 'navigate' ? './' : req, res.clone());
+      return res;
+    });
+    net.catch(() => {});
+    // Ağ yavaşsa 3 sn sonra önbellekten aç.
+    const slow = new Promise((r) => { setTimeout(r, 3000); }).then(async () => (await cached()) || net);
+    try { return await Promise.race([net, slow]); }
+    catch { return (await cached()) || Response.error(); }
+  })());
 });

@@ -1,15 +1,15 @@
 {
   "name": "mecra",
   "short_name": "mecra",
-  "description": "Algoritmasız, reklamsız kişisel RSS + YouTube okuyucu",
+  "description": "Sitelerin ve YouTube kanalların tek akışta",
   "lang": "tr",
   "dir": "ltr",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#000000",
-  "theme_color": "#0a84ff",
+  "orientation": "any",
+  "background_color": "#ffcf24",
+  "theme_color": "#ffcf24",
   "icons": [
     {
       "src": "icons/icon.svg",
