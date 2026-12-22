@@ -16,17 +16,18 @@ const PALETTE = [
   ['#7a3ee6', '#fff'], ['#ff9f2e', INK], ['#4cc6f4', INK], ['#b9de35', INK],
 ];
 const YELLOW = ['#ffcf24', INK];
+const PINK = ['#ff8dbd', INK];
 const GREY = ['#b4bdcc', INK];
 
 const VIEWS = {
   akis: { title: 'Hepsi', color: YELLOW },
-  kayitli: { title: 'Kaydedilenler', color: ['#ff8dbd', INK] },
+  kayitli: { title: 'Kaydedilenler', color: PINK },
   kaynaklar: { title: 'Kaynaklar', color: ['#4cc6f4', INK] },
   esitleme: { title: 'Eşitleme', color: ['#1fbf75', INK] },
 };
-const TYPES = { mix: 'Yazı ve video', article: 'Yazılar', video: 'Videolar', short: 'Shorts' };
 
-const ui = { view: 'akis', cat: null, src: null, query: '', showRead: false, loading: false, done: 0, total: 0, failed: new Set(), sync: 'off', synced: 0 };
+
+const ui = { view: 'akis', cat: null, src: null, short: false, query: '', showRead: false, loading: false, done: 0, total: 0, failed: new Set(), sync: 'off', synced: 0 };
 
 /* ------------------------------ Seçiciler ------------------------------ */
 const sources = () => Object.values(store.doc.sources).sort((a, b) => a.title.localeCompare(b.title, 'tr'));
@@ -58,7 +59,7 @@ function derive() {
 
   counts = new Map();
   for (const it of store.items) {
-    if (!isRead(store.doc, it.id)) counts.set(it.src, (counts.get(it.src) || 0) + 1);
+    if (kindOf(it) !== 'short' && !isRead(store.doc, it.id)) counts.set(it.src, (counts.get(it.src) || 0) + 1);
   }
   if (ui.src && !store.doc.sources[ui.src]) ui.src = null;
   if (ui.cat && !findCat(ui.cat)) { ui.cat = null; ui.src = null; }
@@ -74,7 +75,7 @@ function kindOf(it) {
   return it.link.includes('/shorts/') || store.ytKind[it.videoId] === 'short' ? 'short' : 'video';
 }
 
-// Kategori/kaynak/arama süzgeci (tür hariç).
+// Kategori, kaynak ve arama süzgeci.
 function scoped() {
   let list = store.items;
   if (ui.src) list = list.filter((it) => it.src === ui.src);
@@ -86,7 +87,14 @@ function scoped() {
   if (q) list = list.filter((it) => low(it.title + ' ' + it.summary + ' ' + (store.doc.sources[it.src]?.title || '')).includes(q));
   return list;
 }
-const ofType = (list, type) => list.filter((it) => (type === 'mix' ? kindOf(it) !== 'short' : kindOf(it) === type));
+
+// Shorts yalnız kendi sekmesinde durur; sadece Shorts yayınlayan kaynakta ise doğrudan gösterilir.
+function inView() {
+  const list = scoped();
+  const shorts = list.filter((it) => kindOf(it) === 'short');
+  if (ui.short) return shorts;
+  return shorts.length === list.length && (ui.cat || ui.src) ? shorts : list.filter((it) => kindOf(it) !== 'short');
+}
 
 /* ------------------------------ Senkron ------------------------------ */
 const sync = createSync({
@@ -201,7 +209,7 @@ function readOne(it, card) {
 }
 
 function readAll() {
-  const ids = ofType(scoped(), activeType()).filter((it) => !isRead(store.doc, it.id)).map((it) => it.id);
+  const ids = inView().filter((it) => !isRead(store.doc, it.id)).map((it) => it.id);
   if (!ids.length) return;
   markRead(ids);
   draw();
@@ -248,7 +256,8 @@ function draw() {
   drawSync();
 }
 
-function pick(cat, src = null) {
+function pick(cat, src = null, short = false) {
+  ui.short = short;
   ui.cat = cat;
   ui.src = src;
   if (ui.view !== 'akis') location.hash = 'akis';
@@ -270,8 +279,8 @@ function drawNav() {
   const all = unread(sources());
   const cat = ui.cat && findCat(ui.cat);
   const feed = ui.view === 'akis';
-  const color = feed ? (cat ? cat.color : YELLOW) : VIEWS[ui.view].color;
-  const title = feed ? (ui.src ? store.doc.sources[ui.src].title : cat ? cat.name : 'Hepsi') : VIEWS[ui.view].title;
+  const color = feed ? (cat ? cat.color : ui.short ? PINK : YELLOW) : VIEWS[ui.view].color;
+  const title = feed ? (ui.src ? store.doc.sources[ui.src].title : cat ? cat.name : ui.short ? 'Shorts' : 'Hepsi') : VIEWS[ui.view].title;
 
   for (const [k, v] of Object.entries(tint(color))) document.body.style.setProperty(k, v);
   $('meta[name=theme-color]').content = color[0];
@@ -283,27 +292,23 @@ function drawNav() {
     if (a.dataset.go === ui.view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
 
-  const chip = (name, c, n, on, go) => h('button', { type: 'button', class: 'chip' + (on ? ' on' : ''), style: tint(c), 'aria-pressed': String(on), 'data-k': 'c' + name, onclick: go },
-    name, n ? h('b', {}, short99(n)) : null);
-  $('#tabs').hidden = !feed || !cats.length;
-  swap($('#tabs'), [chip('Hepsi', YELLOW, all, !cat, () => pick(null)),
-    ...cats.map((c) => chip(c.name, c.color, unread(c.sources), c === cat, () => pick(c.name)))]);
+  const shorts = store.items.filter((it) => kindOf(it) === 'short');
+  const newShorts = shorts.filter((it) => !isRead(store.doc, it.id)).length;
+  if (ui.short && !shorts.length) ui.short = false;
+  const home = !cat && !ui.short;
 
-  // Seçili kategorinin kaynakları
-  const row = $('#circles');
-  row.hidden = !feed || !cat || cat.sources.length < 2;
-  swap(row, row.hidden ? [] : cat.sources.map((s) => {
-    const n = counts.get(s.url) || 0;
-    const on = ui.src === s.url;
-    return h('button', { type: 'button', class: 'circle' + (on ? ' on' : ''), 'aria-pressed': String(on), 'data-k': s.url, onclick: () => pick(cat.name, on ? null : s.url) },
-      h('span', { class: 'ring' }, avatar(s), n ? h('b', {}, short99(n)) : null), h('span', { class: 'name' }, s.title));
-  }));
+  const chip = (name, on, go) => h('button', { type: 'button', class: 'chip' + (on ? ' on' : ''), 'aria-pressed': String(on), 'data-k': 'c' + name, onclick: go }, name);
+  $('#tabs').hidden = !feed || !cats.length;
+  swap($('#tabs'), [chip('Hepsi', home, () => pick(null)),
+    shorts.length ? chip('Shorts', ui.short, () => pick(null, null, true)) : null,
+    ...cats.map((c) => chip(c.name, c === cat, () => pick(c.name)))]);
 
   // Geniş ekran kenar listesi
   const line = (cls, k, on, c, label, n, go, lead) => h('button', { type: 'button', class: cls + (on ? ' on' : ''), style: tint(c), 'data-k': k, onclick: go },
     lead || h('span', { class: 'swatch' }), h('span', { class: 'name' }, label), n ? h('b', {}, short99(n)) : null);
   swap($('#side'), [
-    line('side-cat', 'hepsi', feed && !cat, YELLOW, 'Hepsi', all, () => pick(null)),
+    line('side-cat', 'hepsi', feed && home, YELLOW, 'Hepsi', all, () => pick(null)),
+    shorts.length ? line('side-cat', 'shorts', feed && ui.short, PINK, 'Shorts', newShorts, () => pick(null, null, true)) : null,
     ...cats.flatMap((c) => [
       line('side-cat', 'c' + c.name, feed && c === cat && !ui.src, c.color, c.name, unread(c.sources), () => pick(c.name)),
       ...(feed && c === cat ? c.sources.map((s) => line('side-src', s.url, ui.src === s.url, c.color, s.title, counts.get(s.url), () => pick(c.name, s.url), avatar(s))) : []),
@@ -311,26 +316,8 @@ function drawNav() {
   ]);
 }
 
-// Bu kapsamda anlamlı türler: yalnız yazı ya da yalnız video varsa "karışık" gösterilmez.
-function typesHere() {
-  const list = scoped();
-  const has = ['article', 'video', 'short'].filter((t) => list.some((it) => kindOf(it) === t));
-  return has.includes('article') && has.includes('video') ? ['mix', ...has] : has.length ? has : ['mix'];
-}
-function activeType() {
-  const here = typesHere();
-  return here.includes(store.type) ? store.type : here[0];
-}
-
 function drawFeedHead() {
-  const list = scoped();
-  const type = activeType();
-  const has = typesHere();
-  const box = $('#types');
-  box.hidden = has.length < 2;
-  swap(box, has.map((t) => h('button', { type: 'button', 'data-k': t, 'aria-pressed': String(t === type), onclick: () => { store.type = t; store.saveType(); drawFeed(); } }, TYPES[t])));
-
-  const n = ofType(list, type).filter((it) => !isRead(store.doc, it.id)).length;
+  const n = inView().filter((it) => !isRead(store.doc, it.id)).length;
   $('#feedhead').hidden = !sources().length;
   $('#left').textContent = n ? `${n} okunmamış` : 'Hepsi okundu';
   $('#readall').hidden = !n;
@@ -338,11 +325,15 @@ function drawFeedHead() {
   drawStatus();
 }
 
-function drawStatus() {
+function statusText() {
+  if (ui.loading) return `Yenileniyor ${ui.done}/${ui.total}`;
   const bad = ui.failed.size;
-  $('#status').textContent = ui.loading ? `Yenileniyor ${ui.done}/${ui.total}`
-    : (store.refreshed ? `${ago(store.refreshed)} yenilendi` : '') + (bad ? `, ${bad} kaynağa ulaşılamadı` : '');
+  return (store.refreshed ? `${ago(store.refreshed)} yenilendi` : '') + (bad ? `, ${bad} kaynağa ulaşılamadı` : '');
+}
+function drawStatus() {
+  $('#status').textContent = statusText();
   $('#refresh').classList.toggle('spin', ui.loading);
+  document.body.classList.toggle('loading', ui.loading);
 }
 
 function dayName(ms) {
@@ -356,10 +347,11 @@ function dayName(ms) {
 
 function drawFeed() {
   drawFeedHead();
-  const type = activeType();
-  const list = ofType(scoped(), type).filter((it) => ui.showRead || !isRead(store.doc, it.id));
+  const all = inView();
+  const list = all.filter((it) => ui.showRead || !isRead(store.doc, it.id));
   const box = $('#feed');
-  box.className = 'feed ' + type;
+  const kinds = new Set(all.map(kindOf));
+  box.className = 'feed ' + (kinds.size === 1 && !kinds.has('article') ? [...kinds][0] : 'mix');
 
   if (!list.length) { box.replaceChildren(emptyFeed()); return; }
 
@@ -398,14 +390,68 @@ function feedCard(it) {
     a.addEventListener('click', mark);
     a.addEventListener('auxclick', (e) => { if (e.button === 1) mark(); });
     el.querySelector('.acts').append(h('button', { type: 'button', class: 'act act-read', 'aria-label': 'Okundu yap', title: 'Okundu yap', onclick: mark }, icon('check')));
+    swipe(el, mark);
   }
   return el;
+}
+
+// Dokunmatikte sola kaydırınca okundu.
+function swipe(el, done) {
+  let x0 = null, y0 = 0, dx = 0, side = false;
+  el.addEventListener('touchstart', (e) => {
+    x0 = e.touches.length === 1 ? e.touches[0].clientX : null;
+    y0 = e.touches[0].clientY;
+    dx = 0;
+    side = false;
+  }, { passive: true });
+  el.addEventListener('touchmove', (e) => {
+    if (x0 == null) return;
+    dx = e.touches[0].clientX - x0;
+    const dy = Math.abs(e.touches[0].clientY - y0);
+    if (!side && dy > 10 && dy > Math.abs(dx)) { x0 = null; return; }    // dikey kaydırma
+    side ||= dx < -14;
+    if (side) el.style.transform = `translateX(${Math.min(0, dx)}px)`;
+  }, { passive: true });
+  const end = (ok) => () => {
+    const go = ok && side && dx < -90;
+    x0 = null;
+    side = false;
+    if (go) { done(); if (ui.showRead) el.style.transform = ''; } else el.style.transform = '';
+  };
+  el.addEventListener('touchend', end(true));
+  el.addEventListener('touchcancel', end(false));
+}
+
+// Alttan açılan işlem listesi: [[etiket, işlem], ...]
+function openMenu(title, items) {
+  $('#m-title').textContent = title;
+  $('#m-list').replaceChildren(...items.filter(Boolean).map(([label, run]) => h('button', { type: 'button', onclick: () => { $('#menu').close(); run(); } }, label)));
+  $('#menu').showModal();
+}
+
+function feedMenu() {
+  const n = inView().filter((it) => !isRead(store.doc, it.id)).length;
+  openMenu([n ? `${n} okunmamış` : 'Hepsi okundu', statusText()].filter(Boolean).join(', '), [
+    n && ['Tümünü okundu yap', readAll],
+    [ui.showRead ? 'Okunanları gizle' : 'Okunanları göster', () => { ui.showRead = !ui.showRead; drawFeed(); }],
+    ['Yenile', () => { refresh(); sync.run(); }],
+  ]);
+}
+
+function cardMenu(it, s, el) {
+  const read = el.querySelector('.act-read');
+  openMenu(it.title, [
+    read && ['Okundu yap', () => read.click()],
+    [isSaved(store.doc, it.id) ? 'Kayıttan çıkar' : 'Sonraya kaydet', () => toggleSave(it.id, it)],
+    s && ui.src !== s.url && ['Yalnız bu kaynağı göster', () => pick(catOf(s), s.url)],
+    s && ['Kaynağı düzenle', () => editSource(s.url)],
+  ]);
 }
 
 // Akış ve kaydedilenlerin ortak kartı.
 function card(it, s) {
   const saved = isSaved(store.doc, it.id);
-  return h('article', { class: 'item ' + it.kind, style: tint(colorOf(s)) },
+  const el = h('article', { class: 'item ' + it.kind, style: tint(colorOf(s)) },
     h('a', { href: it.link, target: '_blank', rel: 'noopener noreferrer' },
       picture(it),
       h('div', { class: 'text' }, h('h3', {}, it.title), it.kind === 'article' && it.summary ? h('p', {}, it.summary) : null)),
@@ -414,7 +460,9 @@ function card(it, s) {
       h('span', { class: 'from' }, it.sourceTitle),
       h('time', {}, ago(it.date)),
       h('span', { class: 'acts' },
-        h('button', { type: 'button', class: 'act act-save', 'aria-pressed': String(saved), 'aria-label': 'Kaydet', title: saved ? 'Kayıttan çıkar' : 'Kaydet', onclick: () => toggleSave(it.id, it) }, icon('save')))));
+        h('button', { type: 'button', class: 'act act-save', 'aria-pressed': String(saved), 'aria-label': 'Kaydet', title: saved ? 'Kayıttan çıkar' : 'Kaydet', onclick: () => toggleSave(it.id, it) }, icon('save')),
+        h('button', { type: 'button', class: 'act act-more', 'aria-label': 'Seçenekler', onclick: () => cardMenu(it, s, el) }, icon('more')))));
+  return el;
 }
 
 function picture(it) {
@@ -462,6 +510,7 @@ function drawSync() {
   $('#syncstate').textContent = text;
   $('#syncstate').dataset.s = ui.sync;
   document.querySelectorAll('[data-go=esitleme]').forEach((a) => a.classList.toggle('warn', ui.sync === 'error'));
+  $('#syncrow').textContent = { off: 'Kapalı', busy: 'Eşitleniyor', ok: 'Açık', error: 'Ulaşılamadı' }[ui.sync];
   $('#syncon').hidden = !on;
   $('#keymake').hidden = on;
 }
@@ -554,6 +603,7 @@ function route() {
 function bind() {
   addEventListener('hashchange', route);
   $('#refresh').addEventListener('click', () => { refresh(); sync.run(); });
+  $('#more').addEventListener('click', feedMenu);
   $('#readall').addEventListener('click', readAll);
   $('#showread').addEventListener('click', () => { ui.showRead = !ui.showRead; drawFeed(); });
 

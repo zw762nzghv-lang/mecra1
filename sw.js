@@ -2,7 +2,7 @@
    sürüm numarası artırmak gerekmez. Feed, görsel ve senkron isteklerine dokunulmaz. */
 const CACHE = 'mecra-3';
 const SHELL = [
-  './', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png',
+  './', 'css/app.css', 'manifest.webmanifest', 'icons/mecra.svg', 'icons/mecra-192.png',
   'js/app.js', 'js/config.js', 'js/doc.js', 'js/dom.js', 'js/feeds.js', 'js/store.js', 'js/sync.js',
 ];
 

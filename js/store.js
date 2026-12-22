@@ -32,7 +32,6 @@ export const store = {
   items: read('mecra.items', []),
   ytKind: read('mecra.kinds', {}),
   refreshed: read('mecra.lastRefreshed', 0),
-  type: read('mecra.type', 'mix'),
 
   saveDoc() { write(DOC, toWire(this.doc)); },
   saveKey(k) { this.key = k; write('mecra.cloudKey', k); },
@@ -43,7 +42,6 @@ export const store = {
     write('mecra.kinds', this.ytKind);
   },
   saveRefreshed() { write('mecra.lastRefreshed', this.refreshed); },
-  saveType() { write('mecra.type', this.type); },
 
   // Başka sekmede yapılan değişikliği al.
   onOtherTab(cb) {

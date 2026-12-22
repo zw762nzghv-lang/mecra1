@@ -8,8 +8,9 @@
   <meta name="description" content="Sitelerin ve YouTube kanalların tek akışta">
   <title>mecra</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="icons/mecra.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/mecra-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/mecra-apple-180.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -26,6 +27,8 @@
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L20 9.4M20 4v5.4h-5.4"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.3 15.3 20.5 20.5"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5L19.5 7"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="m5 15.5-1 4.5 4.5-1L19 8.5 15.5 5zM13 7.5l3.5 3.5"/></symbol>
   </svg>
@@ -50,13 +53,12 @@
       <input id="search" type="search" placeholder="Akışta ara" aria-label="Akışta ara" autocomplete="off" enterkeyhint="search">
       <button type="button" class="tool" id="searchbtn" aria-label="Ara" title="Ara" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button>
       <button type="button" class="tool" id="refresh" aria-label="Yenile" title="Yenile"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+      <button type="button" class="tool" id="more" aria-label="Akış seçenekleri"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg></button>
     </header>
     <div id="tabs" class="tabs" role="group" aria-label="Kategoriler"></div>
 
     <main>
       <section id="v-akis">
-        <div id="circles" class="circles" role="group" aria-label="Kaynaklar" hidden></div>
-        <div id="types" class="types" role="group" aria-label="İçerik türü" hidden></div>
         <div id="feedhead" class="feedhead">
           <p><strong id="left"></strong><span id="status" role="status"></span></p>
           <button type="button" class="link" id="showread" aria-pressed="false">Okunanları göster</button>
@@ -71,12 +73,13 @@
         <form id="add" class="panel" novalidate>
           <label for="addurl">Site, RSS ya da YouTube kanalı adresi</label>
           <input id="addurl" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="ornek.com ya da youtube.com/@kanal">
-          <label for="addcat">Kategori</label>
-          <select id="addcat"></select>
+          <label for="addcat" class="later">Kategori</label>
+          <select id="addcat" class="later"></select>
           <input id="addnew" type="text" placeholder="Kategori adı" aria-label="Yeni kategori adı" autocomplete="off" hidden>
           <button class="btn" type="submit">Kaynağı ekle</button>
           <p id="addmsg" class="msg" role="status"></p>
         </form>
+        <a class="syncrow" href="#esitleme"><span>Eşitleme</span><small id="syncrow"></small><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></a>
         <div id="srclist"></div>
       </section>
 
@@ -107,6 +110,11 @@
   </div>
 
   <div id="toast" class="toast" role="status" hidden></div>
+
+  <dialog id="menu" aria-labelledby="m-title">
+    <p id="m-title"></p>
+    <div id="m-list"></div>
+  </dialog>
 
   <dialog id="edit" aria-labelledby="e-title">
     <form method="dialog" class="panel">
